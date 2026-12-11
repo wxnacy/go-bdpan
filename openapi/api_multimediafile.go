@@ -37,6 +37,9 @@ type ApiXpanfilelistallRequest struct {
 	limit       *int32
 	order       *string
 	desc        *int32
+	// ctime 为手工补充字段：listall 支持 ctime 过滤，但生成器未包含该参数。
+	// 详见 bdpan-cli P0.5 实测（ctime 只返回新增/改动条目，目录不产生噪声）。
+	ctime *int64
 }
 
 func (r ApiXpanfilelistallRequest) AccessToken(accessToken string) ApiXpanfilelistallRequest {
@@ -69,6 +72,12 @@ func (r ApiXpanfilelistallRequest) Order(order string) ApiXpanfilelistallRequest
 }
 func (r ApiXpanfilelistallRequest) Desc(desc int32) ApiXpanfilelistallRequest {
 	r.desc = &desc
+	return r
+}
+
+// Ctime 只返回创建时间不早于该秒级时间戳的条目。
+func (r ApiXpanfilelistallRequest) Ctime(ctime int64) ApiXpanfilelistallRequest {
+	r.ctime = &ctime
 	return r
 }
 
@@ -139,6 +148,9 @@ func (a *MultimediafileApiService) XpanfilelistallExecute(r ApiXpanfilelistallRe
 	}
 	if r.desc != nil {
 		localVarQueryParams.Add("desc", parameterToString(*r.desc, ""))
+	}
+	if r.ctime != nil {
+		localVarQueryParams.Add("ctime", parameterToString(*r.ctime, ""))
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}

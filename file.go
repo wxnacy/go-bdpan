@@ -14,7 +14,7 @@ import (
 // GetFileListAll 递归获取文件列表
 // https://pan.baidu.com/union/doc/Zksg0sb73
 func GetFileListAll(accessToken string, req *GetFileListAllReq) (*GetFileListAllRes, error) {
-	_, r, err := GetClient().
+	apiReq := GetClient().
 		MultimediafileApi.Xpanfilelistall(context.Background()).
 		AccessToken(accessToken).
 		Path(req.Path).
@@ -23,8 +23,12 @@ func GetFileListAll(accessToken string, req *GetFileListAllReq) (*GetFileListAll
 		Start(int32(req.Start)).
 		Limit(int32(req.Limit)).
 		Order(req.Order).
-		Desc(int32(req.Desc)).
-		Execute()
+		Desc(int32(req.Desc))
+	// 零值不发送，保持与旧行为完全一致。
+	if req.CTime > 0 {
+		apiReq = apiReq.Ctime(req.CTime)
+	}
+	_, r, err := apiReq.Execute()
 
 	return ToInterface[GetFileListAllRes](r, err)
 }
@@ -32,7 +36,7 @@ func GetFileListAll(accessToken string, req *GetFileListAllReq) (*GetFileListAll
 // 获取文件列表
 // https://pan.baidu.com/union/doc/nksg0sat9
 func GetFileList(accessToken string, req *GetFileListReq) (*GetFileListRes, error) {
-	_, r, _ := GetClient().
+	_, r, err := GetClient().
 		FileinfoApi.Xpanfilelist(context.Background()).
 		AccessToken(accessToken).
 		Dir(req.Dir).
@@ -42,6 +46,9 @@ func GetFileList(accessToken string, req *GetFileListReq) (*GetFileListRes, erro
 		Desc(req.Desc).
 		Limit(req.Limit).
 		Execute()
+	if err != nil {
+		return nil, ToAPIError(r, err)
+	}
 	return ToInterface[GetFileListRes](r)
 }
 
@@ -81,13 +88,16 @@ func BatchGetFileInfo(accessToken string, req *BatchGetFileInfoReq) (*BatchGetFi
 
 // 搜索文件
 func SearchFile(accessToken string, req *SearchFileReq) (*SearchFileRes, error) {
-	_, r, _ := GetClient().
+	_, r, err := GetClient().
 		FileinfoApi.Xpanfilesearch(context.Background()).
 		AccessToken(accessToken).
 		Key(req.Key).
 		Recursion(strconv.Itoa(req.Recursion)).
 		Dir(req.Dir).
 		Execute()
+	if err != nil {
+		return nil, ToAPIError(r, err)
+	}
 	return ToInterface[SearchFileRes](r)
 }
 
@@ -124,9 +134,10 @@ func RenameFiles(accessToken string, files ...*FileManager) (*ManageFileRes, err
 // https://pan.baidu.com/union/doc/mksg0s9l4
 func ManageFile(accessToken string, req *ManageFileReq) (*ManageFileRes, error) {
 	var r *http.Response
+	var err error
 	switch req.Opera {
 	case OperaDelete:
-		r, _ = GetClient().
+		r, err = GetClient().
 			FilemanagerApi.
 			Filemanagerdelete(context.Background()).
 			AccessToken(accessToken).
@@ -135,7 +146,7 @@ func ManageFile(accessToken string, req *ManageFileReq) (*ManageFileRes, error) 
 			Filelist(req.GetFilelistString()).
 			Execute()
 	case OperaMove:
-		r, _ = GetClient().
+		r, err = GetClient().
 			FilemanagerApi.
 			Filemanagermove(context.Background()).
 			AccessToken(accessToken).
@@ -144,7 +155,7 @@ func ManageFile(accessToken string, req *ManageFileReq) (*ManageFileRes, error) 
 			Filelist(req.GetFilelistString()).
 			Execute()
 	case OperaRename:
-		r, _ = GetClient().
+		r, err = GetClient().
 			FilemanagerApi.
 			Filemanagerrename(context.Background()).
 			AccessToken(accessToken).
@@ -152,6 +163,9 @@ func ManageFile(accessToken string, req *ManageFileReq) (*ManageFileRes, error) 
 			Ondup(string(req.Ondup)).
 			Filelist(req.GetFilelistString()).
 			Execute()
+	}
+	if err != nil {
+		return nil, ToAPIError(r, err)
 	}
 	return ToInterface[ManageFileRes](r)
 }

@@ -76,6 +76,15 @@ type GetFileListAllReq struct {
 	Limit     uint32
 	Order     string
 	Desc      int
+	// CTime 只返回创建时间不早于该秒级时间戳的条目（增量同步用）。
+	// 0 表示不传该参数；目录不会因内部文件变动而产生噪声（对比 mtime）。
+	CTime int64
+}
+
+// SetCTime 设置增量拉取的起始创建时间。
+func (r *GetFileListAllReq) SetCTime(ctime int64) *GetFileListAllReq {
+	r.CTime = ctime
+	return r
 }
 
 type GetFileListAllRes struct {

@@ -41,7 +41,10 @@ func GetClient() *sdk.APIClient {
 // 应在程序启动阶段调用一次，不要在并发请求过程中反复替换；传 nil 恢复默认 client。
 func SetHTTPClient(httpClient *http.Client) {
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = &http.Client{}
+	}
+	if _, ok := httpClient.Transport.(*authRetryTransport); !ok {
+		httpClient.Transport = newAuthRetryTransport(httpClient.Transport)
 	}
 	clientMu.Lock()
 	defer clientMu.Unlock()
@@ -58,5 +61,6 @@ func SetHTTPTimeout(timeout time.Duration) {
 
 func initClient() *sdk.APIClient {
 	configuration := sdk.NewConfiguration()
+	configuration.HTTPClient = &http.Client{Transport: newAuthRetryTransport(http.DefaultTransport)}
 	return sdk.NewAPIClient(configuration)
 }

@@ -58,6 +58,8 @@ func TestErrorResMessage(t *testing.T) {
 		{name: "PCS error_msg", err: ErrorRes{StatusCode: 403, PCSErrno: -11015, PCSMsg: "dest idc equal src idc"}, want: "dest idc equal src idc"},
 		{name: "HTTP 状态兜底", err: ErrorRes{Errno: 0, StatusCode: http.StatusBadGateway}, want: "HTTP 502 Bad Gateway"},
 		{name: "errno 映射", err: ErrorRes{Errno: 31023}, want: "参数错误"},
+		{name: "鉴权失败覆盖服务端原文", err: ErrorRes{Errno: -6, Errmsg: "Invalid Bduss"}, want: "身份验证失败：access_token 无效或已过期，请重新登录"},
+		{name: "无描述的 errno 映射优先于状态码", err: ErrorRes{Errno: -3, StatusCode: http.StatusOK}, want: "文件不存在"},
 		{name: "errno=0 且无说明", err: ErrorRes{}, want: "未知错误"},
 	}
 	for _, tt := range tests {

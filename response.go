@@ -33,6 +33,9 @@ func (e ErrorRes) IsError() bool {
 // 只有 error 字段的分片失败）不能再显示成「请求成功」，否则会误导排查。
 func (e ErrorRes) Error() string {
 	switch {
+	// 鉴权失败统一给可执行提示，不展示服务端原文 "Invalid Bduss"。
+	case e.Errno == -6:
+		return "身份验证失败：access_token 无效或已过期，请重新登录"
 	case e.ErrorDesc != "":
 		return e.ErrorDesc
 	case e.ShowMsg != "":
@@ -43,10 +46,10 @@ func (e ErrorRes) Error() string {
 		return e.ErrorMsg
 	case e.Errmsg != "":
 		return e.Errmsg
-	case e.StatusCode > 0:
-		return fmt.Sprintf("HTTP %d %s", e.StatusCode, http.StatusText(e.StatusCode))
 	case e.Errno != 0:
 		return GetApiErrByErrno(e.Errno).Error()
+	case e.StatusCode > 0:
+		return fmt.Sprintf("HTTP %d %s", e.StatusCode, http.StatusText(e.StatusCode))
 	default:
 		return "未知错误"
 	}
@@ -98,26 +101,56 @@ func truncateLogBody(body []byte) string {
 	return string(body[:maxLen]) + "...(truncated)"
 }
 
+// ToInterface 解码响应并统一识别业务错误。
+//
+// 百度网盘大量接口在 HTTP 200 时用 errno 表示失败（如 errno=-6 身份验证失败），
+// 只按 HTTP 状态判断会把错误吞成空数据。这里在解码后统一检查 errno 与 PCS 分片
+// 接口的 error_code，非 0 时返回 *ErrorRes；成功响应没有 errno 字段时保持原行为。
+//
+// 非 2xx 响应即使响应体不是 JSON，也会返回带 HTTP 状态码的 *ErrorRes，
+// 避免调用方只拿到 json 解析错误而看不到状态码。
 func ToInterface[T any](r *http.Response, args ...any) (*T, error) {
 	var i T
+	if r == nil {
+		if len(args) > 0 {
+			if err, ok := args[0].(error); ok && err != nil {
+				return nil, err
+			}
+		}
+		return nil, fmt.Errorf("empty HTTP response")
+	}
+
 	bodyBytes, err := io.ReadAll(r.Body)
 	if err != nil {
 		return nil, err
 	}
-	GetLogger().Debugf("%s code %d\n", r.Request.URL.Path, r.StatusCode)
-	GetLogger().Debugf("%s response %s\n", r.Request.URL.Path, string(bodyBytes))
-	if r.StatusCode == 200 {
+	path := ""
+	if r.Request != nil && r.Request.URL != nil {
+		path = r.Request.URL.Path
+	}
+	GetLogger().Debugf("%s code %d\n", path, r.StatusCode)
+	GetLogger().Debugf("%s response %s\n", path, string(bodyBytes))
+
+	// 先解析业务错误字段。响应体不是 JSON 时保持零值，交给下面的分支处理。
+	var apiErr ErrorRes
+	if len(bodyBytes) > 0 {
+		_ = json.Unmarshal(bodyBytes, &apiErr)
+	}
+	apiErr.StatusCode = r.StatusCode
+
+	if r.StatusCode >= 200 && r.StatusCode < 300 {
 		if err := json.Unmarshal(bodyBytes, &i); err != nil {
 			return nil, err
 		}
-	} else {
-		var apiErr ErrorRes
-		if err := json.Unmarshal(bodyBytes, &apiErr); err != nil {
-			return nil, err
+		if apiErr.Errno != 0 || apiErr.PCSErrno != 0 {
+			return nil, &apiErr
 		}
-		apiErr.StatusCode = r.StatusCode
-		return nil, &apiErr
-
+		return &i, nil
 	}
-	return &i, nil
+
+	// 非 2xx：响应体不是 JSON 或没有错误描述时，至少保留 HTTP 状态。
+	if apiErr.IsError() == false && apiErr.ErrorDesc == "" && apiErr.ShowMsg == "" {
+		apiErr.Errmsg = r.Status
+	}
+	return nil, &apiErr
 }

@@ -28,4 +28,21 @@ func TestGetFileListAllSendsOrder(t *testing.T) {
 	_, err := GetFileListAll("token", NewGetFileListAllReq("/apps/demo"))
 	require.NoError(t, err)
 	require.Equal(t, "name", query.Get("order"))
+	require.False(t, query.Has("ctime"), "零值不应发送 ctime")
+}
+
+// TestGetFileListAllSendsCTime 验证增量参数 ctime 被透传。
+func TestGetFileListAllSendsCTime(t *testing.T) {
+	var query url.Values
+	setTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"errno":0,"has_more":0,"cursor":0,"list":[]}`))
+	})
+
+	req := NewGetFileListAllReq("/apps/demo").SetCTime(1795140651)
+	require.Equal(t, int64(1795140651), req.CTime)
+	_, err := GetFileListAll("token", req)
+	require.NoError(t, err)
+	require.Equal(t, "1795140651", query.Get("ctime"))
 }

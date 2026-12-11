@@ -25,7 +25,7 @@ type Filecreateresponse struct {
 	Mtime *int32 `json:"mtime,omitempty"`
 	Path *string `json:"path,omitempty"`
 	ServerFilename *string `json:"server_filename,omitempty"`
-	Size *int32 `json:"size,omitempty"`
+	Size *int64 `json:"size,omitempty"`
 	Errno *int32 `json:"errno,omitempty"`
 	Name *string `json:"name,omitempty"`
 }
@@ -336,9 +336,9 @@ func (o *Filecreateresponse) SetServerFilename(v string) {
 }
 
 // GetSize returns the Size field value if set, zero value otherwise.
-func (o *Filecreateresponse) GetSize() int32 {
+func (o *Filecreateresponse) GetSize() int64 {
 	if o == nil || o.Size == nil {
-		var ret int32
+		var ret int64
 		return ret
 	}
 	return *o.Size
@@ -346,7 +346,7 @@ func (o *Filecreateresponse) GetSize() int32 {
 
 // GetSizeOk returns a tuple with the Size field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *Filecreateresponse) GetSizeOk() (*int32, bool) {
+func (o *Filecreateresponse) GetSizeOk() (*int64, bool) {
 	if o == nil || o.Size == nil {
 		return nil, false
 	}
@@ -362,8 +362,8 @@ func (o *Filecreateresponse) HasSize() bool {
 	return false
 }
 
-// SetSize gets a reference to the given int32 and assigns it to the Size field.
-func (o *Filecreateresponse) SetSize(v int32) {
+// SetSize gets a reference to the given int64 and assigns it to the Size field.
+func (o *Filecreateresponse) SetSize(v int64) {
 	o.Size = &v
 }
 
